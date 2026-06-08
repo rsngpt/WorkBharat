@@ -1,0 +1,24 @@
+# Dependency directories
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+build/
+**/build/
+.expo/
+**/.expo/
+
+# Environment files and keys
+.env
+**/local.env
+**/.env
+*.pem
+*.key
+**/my-server-key.pem
+
+# IDEs and OS files
+.DS_Store
+.vscode/
+.idea/

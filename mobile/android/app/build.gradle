@@ -1,0 +1,55 @@
+// Android build.gradle configuration for WorkBharat App
+// Optimized for direct offline installation (bypassing Google Play Store)
+
+apply plugin: "com.android.application"
+apply plugin: "facebook.react"
+
+react {
+    // Enable Hermes engine for JavaScript execution speed and low memory footprint
+    hermesEnabled = true
+}
+
+def enableProguardInReleaseBuilds = true
+
+android {
+    ndkVersion rootProject.ext.ndkVersion
+    compileSdkVersion rootProject.ext.compileSdkVersion
+
+    namespace "com.workbharat.support"
+    defaultConfig {
+        applicationId "com.workbharat.support"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            // Retrieve key signing details from environment variables
+            // Bypasses the need to hardcode passwords in version control
+            if (project.hasProperty('WORKBHARAT_RELEASE_STORE_FILE')) {
+                storeFile file(WORKBHARAT_RELEASE_STORE_FILE)
+                storePassword WORKBHARAT_RELEASE_STORE_PASSWORD
+                keyAlias WORKBHARAT_RELEASE_KEY_ALIAS
+                keyPassword WORKBHARAT_RELEASE_KEY_PASSWORD
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+        release {
+            // Enable signing configs for standard release
+            signingConfig signingConfigs.release
+            
+            // Enable ProGuard shrinking, obfuscation, and optimization
+            minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources enableProguardInReleaseBuilds
+            
+            proguardFiles getDefaultProguardFile("proguard-txt-consumer-platform"), "proguard-rules.pro"
+        }
+    }
+}

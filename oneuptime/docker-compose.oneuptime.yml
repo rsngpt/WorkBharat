@@ -1,0 +1,91 @@
+version: '3.8'
+
+services:
+  # Redis cache for OneUptime queues
+  oneuptime-redis:
+    image: redis:7-alpine
+    container_name: oneuptime-redis
+    restart: always
+    volumes:
+      - redis_data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # Primary PostgreSQL db for OneUptime state
+  oneuptime-postgres:
+    image: postgres:15-alpine
+    container_name: oneuptime-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: oneuptime
+      POSTGRES_PASSWORD: oneuptime_db_secure_password
+      POSTGRES_DB: oneuptimedb
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # ClickHouse for logging and time-series metrics
+  oneuptime-clickhouse:
+    image: clickhouse/clickhouse-server:23.8-alpine
+    container_name: oneuptime-clickhouse
+    restart: always
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # OneUptime Backend API
+  oneuptime-backend:
+    image: oneuptime/backend:release
+    container_name: oneuptime-backend
+    restart: always
+    environment:
+      - PORT=3002
+      - REDIS_HOST=oneuptime-redis
+      - REDIS_PORT=6379
+      - DB_HOST=oneuptime-postgres
+      - DB_PORT=5432
+      - DB_USERNAME=oneuptime
+      - DB_PASSWORD=oneuptime_db_secure_password
+      - DB_DATABASE=oneuptimedb
+      - CLICKHOUSE_HOST=oneuptime-clickhouse
+      - CLICKHOUSE_PORT=8123
+      - ENCRYPTION_SECRET=oneuptime_secure_encryption_secret_123
+    ports:
+      - "3002:3002"
+    depends_on:
+      - oneuptime-redis
+      - oneuptime-postgres
+      - oneuptime-clickhouse
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # OneUptime Frontend Console
+  oneuptime-frontend:
+    image: oneuptime/frontend:release
+    container_name: oneuptime-frontend
+    restart: always
+    environment:
+      - BACKEND_URL=http://localhost:3002
+    ports:
+      - "3000:3000"
+    depends_on:
+      - oneuptime-backend
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  redis_data:
+  postgres_data:
+  clickhouse_data:

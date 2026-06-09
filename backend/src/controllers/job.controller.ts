@@ -280,3 +280,54 @@ export const triggerIVRCall = async (req: AuthenticatedRequest, res: Response) =
     return res.status(500).json({ error: 'Server error triggering IVR call.' });
   }
 };
+
+// Delete a job posting (and cascade delete applications/payouts)
+export const deleteJob = async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  const employerId = req.user?.id;
+
+  try {
+    const result = await query(
+      'DELETE FROM jobs WHERE id = $1 AND employer_id = $2 RETURNING *',
+      [id, employerId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Job not found or unauthorized.' });
+    }
+
+    return res.status(200).json({ message: 'Job deleted successfully.' });
+  } catch (err) {
+    console.error('Delete job error:', err);
+    return res.status(500).json({ error: 'Server error deleting job.' });
+  }
+};
+
+// Update status of worker match application (e.g., set to 'accepted' when hired)
+export const updateApplicationStatus = async (req: AuthenticatedRequest, res: Response) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  if (!status) {
+    return res.status(400).json({ error: 'Status is required.' });
+  }
+
+  try {
+    const result = await query(
+      `UPDATE applications 
+       SET status = $1 
+       WHERE id = $2 
+       RETURNING *`,
+      [status, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Application not found.' });
+    }
+
+    return res.status(200).json({ message: 'Application status updated.', application: result.rows[0] });
+  } catch (err) {
+    console.error('Update application status error:', err);
+    return res.status(500).json({ error: 'Server error updating application status.' });
+  }
+};

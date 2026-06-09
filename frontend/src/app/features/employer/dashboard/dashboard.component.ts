@@ -119,9 +119,19 @@ interface WorkerMatch {
             <div class="matches-panel glass-panel">
               <div class="panel-header">
                 <h3>Haversine Hyperlocal Matches</h3>
-                <span *ngIf="selectedJob" class="selected-job-indicator">
-                  Selected Job: <strong>{{ selectedJob.title }}</strong>
-                </span>
+                <div style="display: flex; gap: 0.85rem; align-items: center;">
+                  <span *ngIf="selectedJob" class="selected-job-indicator">
+                    Selected Job: <strong>{{ selectedJob.title }}</strong>
+                  </span>
+                  <button 
+                    *ngIf="selectedJob" 
+                    (click)="deleteJob(selectedJob.id)" 
+                    class="btn-danger"
+                    title="Delete this job posting"
+                  >
+                    🗑 Delete Job
+                  </button>
+                </div>
               </div>
 
               <div *ngIf="!selectedJob" class="select-job-hint">
@@ -534,6 +544,21 @@ interface WorkerMatch {
       padding: 0.4rem 0.8rem;
       font-size: 0.75rem;
     }
+    .btn-danger {
+      background-color: #ef4444;
+      color: #ffffff;
+      border: none;
+      padding: 0.4rem 0.8rem;
+      font-size: 0.75rem;
+      border-radius: var(--radius-md);
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .btn-danger:hover {
+      background-color: #dc2626;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+    }
     .btn-success-action {
       background-color: var(--primary);
       color: #042f1a;
@@ -768,22 +793,32 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   hireWorker(match: WorkerMatch) {
-    // Update application status to accepted
     if (!this.selectedJob || !match.application_id) return;
     
-    // In our simplified mock DB, we just update local state or mock endpoint
-    this.payouts.push({
-      id: match.application_id,
-      worker_name: match.name,
-      job_title: this.selectedJob.title,
-      amount: this.selectedJob.base_salary,
-      status: 'pending',
-      reference_id: null
+    this.http.put(`${this.apiUrl}/applications/${match.application_id}/status`, {
+      status: 'accepted'
+    }).subscribe({
+      next: () => {
+        match.application_status = 'accepted';
+        this.calculateMetrics();
+      },
+      error: (err) => console.error('Failed to hire worker', err)
     });
-    
-    // Set status to accepted locally for display
-    match.application_status = 'accepted';
-    this.calculateMetrics();
+  }
+
+  deleteJob(jobId: string) {
+    if (!confirm('Are you sure you want to delete this job posting? All matches and status records will be deleted.')) {
+      return;
+    }
+    this.http.delete(`${this.apiUrl}/jobs/${jobId}`).subscribe({
+      next: () => {
+        this.selectedJob = null;
+        this.matches = [];
+        this.stopPolling();
+        this.loadJobs();
+      },
+      error: (err) => console.error('Failed to delete job', err)
+    });
   }
 
   processPayout(payout: any) {

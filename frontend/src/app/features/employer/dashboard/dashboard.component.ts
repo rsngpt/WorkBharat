@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -593,7 +593,7 @@ interface WorkerMatch {
     }
   `]
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
   currentView = 'overview';
   apiUrl = window.location.hostname === 'localhost' 
     ? 'http://localhost:5000/api' 
@@ -601,6 +601,7 @@ export class DashboardComponent implements OnInit {
   jobs: Job[] = [];
   selectedJob: Job | null = null;
   matches: WorkerMatch[] = [];
+  pollingIntervalId: any = null;
 
   // Metrics signals
   totalMatchesCount = 0;
@@ -639,6 +640,10 @@ export class DashboardComponent implements OnInit {
     this.loadJobs();
   }
 
+  ngOnDestroy() {
+    this.stopPolling();
+  }
+
   setView(view: string) {
     this.currentView = view;
   }
@@ -659,6 +664,7 @@ export class DashboardComponent implements OnInit {
   selectJob(job: Job) {
     this.selectedJob = job;
     this.loadMatches(job.id);
+    this.startPolling(job.id);
   }
 
   loadMatches(jobId: string) {
@@ -669,6 +675,27 @@ export class DashboardComponent implements OnInit {
       },
       error: (err) => console.error('Failed to load matches', err)
     });
+  }
+
+  startPolling(jobId: string) {
+    this.stopPolling();
+    this.pollingIntervalId = setInterval(() => {
+      if (this.currentView !== 'overview' || !this.selectedJob) return;
+      this.http.get<{ matches: WorkerMatch[] }>(`${this.apiUrl}/jobs/${jobId}/matches`).subscribe({
+        next: (res) => {
+          this.matches = res.matches;
+          this.calculateMetrics();
+        },
+        error: (err) => console.error('Polling matches failed', err)
+      });
+    }, 3000);
+  }
+
+  stopPolling() {
+    if (this.pollingIntervalId) {
+      clearInterval(this.pollingIntervalId);
+      this.pollingIntervalId = null;
+    }
   }
 
   calculateMetrics() {
